@@ -1,0 +1,51 @@
+services:
+  spark-master:
+    build: .
+    container_name: spark-master
+    hostname: spark-master
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: '2'
+    ports:
+      - "8080:8080"   # Spark Master Web UI
+      - "7077:7077"   # Spark Master port
+      - "4040:4040"   # Spark Application UI
+    volumes:
+      - ./src:/opt/spark-app/src
+      - ./data:/opt/spark-app/data
+      - ./config:/opt/spark-app/config
+    networks:
+      - spark-network
+    command: spark-class org.apache.spark.deploy.master.Master -h spark-master --port 7077 --webui-port 8080
+    restart: unless-stopped
+
+  spark-worker-1:
+    build: .
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: '2'
+    environment:
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=3g
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./src:/opt/spark-app/src
+      - ./data:/opt/spark-app/data
+      - ./config:/opt/spark-app/config
+    depends_on:
+      - spark-master
+    networks:
+      - spark-network
+    command: spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077 --webui-port 8081
+    restart: unless-stopped
+
+networks:
+  spark-network:
+    driver: bridge
